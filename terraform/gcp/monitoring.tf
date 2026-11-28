@@ -34,6 +34,12 @@ locals {
       query        = "sum(rate(cobranch_git_pack_cache_lookups_total{namespace=\"cobranch-app\", cobranch_git_pack_cache_result=\"miss\"}[30m])) / sum(rate(cobranch_git_pack_cache_lookups_total{namespace=\"cobranch-app\"}[30m])) > 0.5 and sum(increase(cobranch_git_pack_cache_lookups_total{namespace=\"cobranch-app\"}[30m])) >= 20"
       content      = "Under half the packs the Git server's throwaway repositories link have been in its cache for 30 minutes, over at least 20 lookups, so most reads download their packs from the database. Compare the cache's usage with its limit on dashboard Cobranch; gitServer.cache.size raises it."
     }
+    "cobranch-app-mirror-failing" = {
+      display_name = "cobranch.app: mirror failing"
+      duration     = "900s"
+      query        = "max(cobranch_mirror_count{namespace=\"cobranch-app\", cobranch_mirror_standing=\"failed\"}) > 0"
+      content      = "A repository's mirror has been failing its syncs for 15 minutes, so its remote falls behind the repository. The mirror's history names the failure; the mirror worker's logs in namespace cobranch-app have the rest."
+    }
     "cobranch-app-metrics-gone" = {
       display_name = "cobranch.app: metrics gone"
       duration     = "600s"
