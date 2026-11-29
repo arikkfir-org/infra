@@ -157,8 +157,9 @@ A bucket made with uniform access also gets Cloud Storage's convenience bindings
 | `infra-namecheap-api-key` | The Namecheap account's API key, which Namecheap accepts only from the IPs on the account's allow-list, here address `egress` ([network](#network)). It has no read-only kind, so it can change or transfer every domain of the account | the owner | the same |
 | `ci-fin-e2e-keycloak-secret` | Secret of Keycloak client `fin-e2e` | root keycloak | `ci-fin/ci-fin-ci`, at run time ([test users](../designs/test-users.md)) |
 | `claude-code-cobranch-kfirs-api-key` | The secret of an API key of `cobranch.app`'s organization `kfirs`, which pushes to and delivers its repository `website` | the owner | `claude-code@`, Claude Code's cloud sessions, at run time |
+| `claude-code-cobranch-cobranch-api-key` | The secret of an API key of `cobranch.app`'s organization `cobranch`, which pushes to and delivers its repository `website`, cobranch.dev | the owner | `claude-code@`, Claude Code's cloud sessions, at run time |
 
-The session secret, `claude-code-cobranch-kfirs-api-key`, never passes through External Secrets either: only Claude Code's sessions read it. The seven pipeline secrets never pass through External Secrets, so no Kubernetes Secret holds them: Octomaton lets no `push` pipeline mount one, and a pull request's pipeline can't name one at all.
+The session secrets, `claude-code-cobranch-kfirs-api-key` and `claude-code-cobranch-cobranch-api-key`, never pass through External Secrets either: only Claude Code's sessions read them. The seven pipeline secrets never pass through External Secrets, so no Kubernetes Secret holds them: Octomaton lets no `push` pipeline mount one, and a pull request's pipeline can't name one at all.
 
 ## IAM
 
@@ -221,7 +222,7 @@ Every grant `iam.tf` makes:
 | `gke-hub-nodes@` | `roles/artifactregistry.reader` | Repositories `images`, `previews` and `cobranch-previews` | Pulls images (`octomaton`, `devhub` and `cobranch` need no grant: `allUsers` reads them) |
 | `claude-code@` | `roles/viewer`, `roles/mcp.toolUser` | Project | Claude Code's cloud sessions look around the project and read the cluster through GKE's MCP server ([Claude Code cluster and docs access](../../tooling/designs/claude-code-cluster-access.md)) |
 | `claude-code@` | `roles/storage.objectViewer` | Bucket `arikkfir-docs` | The sessions read the docs site's pages from its layers |
-| `claude-code@` | `roles/secretmanager.secretAccessor` | Secret `claude-code-cobranch-kfirs-api-key` | The sessions push to and deliver `cobranch.app`'s repository `kfirs/website` with organization `kfirs`'s API key, which the owner adds as the secret's value |
+| `claude-code@` | `roles/secretmanager.secretAccessor` | Secrets `claude-code-cobranch-kfirs-api-key` and `claude-code-cobranch-cobranch-api-key` | The sessions push to and deliver `cobranch.app`'s repositories `kfirs/website` and `cobranch/website` with organization `kfirs`'s and organization `cobranch`'s API keys, which the owner adds as the secrets' values |
 | `allUsers` | `roles/storage.legacyObjectReader` | Bucket `arikkfir-claude` | Anyone reads its objects by URL, without listing them |
 | `allUsers` | `roles/artifactregistry.reader` | Repository `octomaton` | Anyone pulls Octomaton's releases, the hub's nodes included |
 | `allUsers` | `roles/artifactregistry.reader` | Repository `devhub` | Anyone pulls DevHub's 0.0.1 |
