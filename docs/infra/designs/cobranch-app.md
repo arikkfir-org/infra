@@ -52,6 +52,7 @@ flowchart LR
 | Throwaway repositories slow | The 95th percentile of the Git server's throwaway repositories takes over 2 seconds to build | 10 builds | 15 minutes |
 | Pack cache missing | Under half the packs throwaway repositories link are in the cache | 20 lookups | 30 minutes |
 | Mirror failing | A repository's mirror fails its syncs, so its remote falls behind | | 15 minutes |
+| Mirror protection broken | A mirror's remote is no longer kept read-only, or its host refuses the protection | | at once |
 | Metrics gone | No server of `cobranch.app` has been scraped | | 15 minutes |
 
 A ratio or percentile fires only over enough samples in its window: `cobranch.app` is quiet, and without that floor one slow view or one failed request would email the owner. Each alert's email says what it measured and where to look next. The channel and the policies are listed in [root gcp](../terraform/gcp.md#monitoring).

@@ -40,6 +40,12 @@ locals {
       query        = "max(cobranch_mirror_count{namespace=\"cobranch-app\", cobranch_mirror_standing=\"failed\"}) > 0"
       content      = "A repository's mirror has been failing its syncs for 15 minutes, so its remote falls behind the repository. The mirror's history names the failure; the mirror worker's logs in namespace cobranch-app have the rest."
     }
+    "cobranch-app-mirror-protection-broken" = {
+      display_name = "cobranch.app: mirror protection broken"
+      duration     = "0s"
+      query        = "max(cobranch_mirror_protection_count{namespace=\"cobranch-app\", cobranch_mirror_protection=\"broken\"}) > 0"
+      content      = "A mirror's remote is no longer kept read-only: someone removed or loosened its protection on GitHub, which Cobranch set back, or GitHub refuses it. The mirror's row in the repository's Settings · Mirrors says what was found; the alert closes once an inspection finds the protection whole."
+    }
     "cobranch-app-metrics-gone" = {
       display_name = "cobranch.app: metrics gone"
       duration     = "600s"
