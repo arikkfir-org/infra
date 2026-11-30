@@ -44,7 +44,7 @@ flowchart TB
 | Secret Manager | `secrets.tf` | twenty-five secret containers |
 | IAM | `iam.tf` | grants to Kubernetes principals and two Google service accounts, pool `fin-pull-requests` and its provider, service account `claude-code@` |
 | DNS | `dns.tf` | zones `kfirs-com`, `kfirfamily-com`, `octomaton-dev`, `cobranch-dev` and `cobranch-app`, the hub's hosts, `kfirs.com` and `www.kfirs.com`, `octomaton.dev`, `cobranch.dev`, `cobranch.app` and `git.cobranch.app` |
-| Monitoring | `monitoring.tf` | notification channel `owner`, eight alert policies on `cobranch.app`'s metrics |
+| Monitoring | `monitoring.tf` | notification channel `owner`, ten alert policies on `cobranch.app`'s metrics |
 | Adopted | `imports.tf` | zones `kfirs-com` and `kfirfamily-com`, the records `kfirs.com` (A) and `www.kfirs.com` (CNAME), service account `claude-code@` and its viewer role, all made by hand first |
 
 Project `arikkfir` is number `8909046976`, in GCP organization `468825984716`. State: prefix `gcp` in bucket `arikkfir-devops`, which the owner made by hand and which no root manages ([buckets](#buckets)).
@@ -274,7 +274,7 @@ All records live 300 seconds. The zones are `prevent_destroy`, and the imported 
 | Alert policy | `cobranch-app-pack-cache-missing` | Under half the pack cache's lookups hits, over at least 20, for 30 minutes |
 | Alert policy | `cobranch-app-mirror-failing` | A mirror failing its syncs for 15 minutes |
 | Alert policy | `cobranch-app-mirror-protection-broken` | A mirror's protection Broken |
-| Alert policy | `cobranch-app-visitors-limited` | Over 30 of the REST and GraphQL servers' answers a minute 429, visitors refused, for 10 minutes |
+| Alert policy | `cobranch-app-visitors-limited` | Over 30 of the REST server's answers a minute 429, visitors refused, for 10 minutes; GraphQL refuses visitors with `RATE_LIMITED` in a 200, which it doesn't count |
 | Alert policy | `cobranch-app-requests-surge` | Over 3000 of the REST and GraphQL servers' answers a minute, for 15 minutes |
 | Alert policy | `cobranch-app-metrics-gone` | No scrape of namespace `cobranch-app` for 15 minutes |
 

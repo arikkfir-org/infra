@@ -53,7 +53,7 @@ flowchart LR
 | Pack cache missing | Under half the packs throwaway repositories link are in the cache | 20 lookups | 30 minutes |
 | Mirror failing | A repository's mirror fails its syncs, so its remote falls behind | | 15 minutes |
 | Mirror protection broken | A mirror's remote is no longer kept read-only, or its host refuses the protection | | at once |
-| Visitors limited | The REST and GraphQL servers refuse visitors over 30 requests a minute with 429 ([public access](../../delivery/designs/cobranch-app.md#public-access)) | | 10 minutes |
+| Visitors limited | The REST server refuses visitors over 30 requests a minute with 429; GraphQL's refusals, `RATE_LIMITED` in a 200, don't count ([public access](../../delivery/designs/cobranch-app.md#public-access)) | | 10 minutes |
 | Requests surge | The REST and GraphQL servers together answer over 3000 requests a minute, twice their busiest 15 minutes of the week before public access | | 15 minutes |
 | Metrics gone | No server of `cobranch.app` has been scraped | | 15 minutes |
 

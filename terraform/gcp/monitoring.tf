@@ -52,8 +52,8 @@ locals {
     "cobranch-app-visitors-limited" = {
       display_name = "cobranch.app: visitors limited"
       duration     = "600s"
-      query        = "sum(rate(http_server_request_duration_seconds_count{namespace=\"cobranch-app\", service_name=~\"rest-server|graphql-server\", http_response_status_code=\"429\"}[10m])) * 60 > 30"
-      content      = "cobranch.app has refused visitors over 30 requests a minute with 429 for 10 minutes: one or more addresses ask more than a visitor's allowance, 300 requests and 30 costly reads a minute of each replica. Dashboard Cobranch shows the routes they ask for. If they hurt members, forbid public access in the Back-office: every visitor's read then answers 404 on the next request."
+      query        = "sum(rate(http_server_request_duration_seconds_count{namespace=\"cobranch-app\", service_name=\"rest-server\", http_response_status_code=\"429\"}[10m])) * 60 > 30"
+      content      = "cobranch.app's REST server has refused visitors over 30 requests a minute with 429 for 10 minutes (GraphQL refuses them with RATE_LIMITED in a 200, which doesn't show here): one or more addresses ask more than a visitor's allowance, 300 requests and 30 costly reads a minute of each replica. Dashboard Cobranch shows the routes they ask for. If they hurt members, forbid public access in the Back-office: every visitor's read then answers 404 on the next request."
     }
     "cobranch-app-requests-surge" = {
       display_name = "cobranch.app: requests surge"
