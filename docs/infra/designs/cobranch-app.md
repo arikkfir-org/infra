@@ -53,9 +53,11 @@ flowchart LR
 | Pack cache missing | Under half the packs throwaway repositories link are in the cache | 20 lookups | 30 minutes |
 | Mirror failing | A repository's mirror fails its syncs, so its remote falls behind | | 15 minutes |
 | Mirror protection broken | A mirror's remote is no longer kept read-only, or its host refuses the protection | | at once |
+| Visitors limited | The REST server refuses visitors over 30 requests a minute with 429; GraphQL's refusals, `RATE_LIMITED` in a 200, don't count ([public access](../../delivery/designs/cobranch-app.md#public-access)) | | 10 minutes |
+| Requests surge | The REST and GraphQL servers together answer over 3000 requests a minute, twice their busiest 15 minutes of the week before public access | | 15 minutes |
 | Metrics gone | No server of `cobranch.app` has been scraped | | 15 minutes |
 
-A ratio or percentile fires only over enough samples in its window: `cobranch.app` is quiet, and without that floor one slow view or one failed request would email the owner. Each alert's email says what it measured and where to look next. The channel and the policies are listed in [root gcp](../terraform/gcp.md#monitoring).
+A ratio or percentile fires only over enough samples in its window: `cobranch.app` is quiet, and without that floor one slow view or one failed request would email the owner. Visitors' reads carry no mark of their own in the metrics: the 429s are theirs alone, since members are never limited, and their errors count in Server errors with everyone's; GraphQL refuses an operation past a visitor's allowance with a 200 whose error says `RATE_LIMITED`, so only the REST server's 429s show. Each alert's email says what it measured and where to look next. The channel and the policies are listed in [root gcp](../terraform/gcp.md#monitoring).
 
 Alert policies and notification channels are new to this root, so the pipelines need roles for them first ([IAM](../terraform/gcp.md#iam)): `roles/monitoring.alertPolicyViewer` and `roles/monitoring.notificationChannelViewer` for `ci-infra-plan`, which reads them on every plan and nothing else of Cloud Monitoring, and `roles/monitoring.alertPolicyEditor` and `roles/monitoring.notificationChannelEditor` for `ci-infra-apply`. Those grants change the pipelines' own roles, so the owner applies them by hand, in a pull request of their own, before the one that adds the policies.
 
