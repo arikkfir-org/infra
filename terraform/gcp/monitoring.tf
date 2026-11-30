@@ -1,6 +1,6 @@
 locals {
-  # cobranch.app's alerts, on the metrics Managed Service for Prometheus scrapes from its servers, and the findings'
-  # count its hourly crawl writes (docs/infra/designs/cobranch-app.md, "Monitoring"). Each is a PromQL expression that
+  # cobranch.app's alerts, on the metrics Managed Service for Prometheus scrapes from its servers
+  # (docs/infra/designs/cobranch-app.md, "Monitoring"). Each is a PromQL expression over namespace cobranch-app that
   # returns a series while it should fire, held for duration. A ratio or percentile fires only over enough samples in
   # its window, so that one slow view or one failed request on a quiet installation emails nobody.
   cobranch_app_alerts = {
@@ -60,15 +60,6 @@ locals {
       duration     = "900s"
       query        = "sum(rate(http_server_request_duration_seconds_count{namespace=\"cobranch-app\", service_name=~\"rest-server|graphql-server\"}[15m])) * 60 > 3000"
       content      = "The REST and GraphQL servers together have answered over 3000 requests a minute for 15 minutes, twice their busiest 15 minutes of the week before public access. Dashboard Cobranch shows which server and routes. If visitors drive it and it hurts members, forbid public access in the Back-office: every visitor's read then answers 404 on the next request."
-    }
-    # The hourly crawl (delivery's CronJob cobranch-app/cobranch-crawl) writes each run's findings: any is a visitor
-    # reading something private. A run that never reports, whatever stopped it, fires too, once a run has reported in
-    # the day before, so the alert stays quiet until the crawl first runs.
-    "cobranch-app-crawl-failed" = {
-      display_name = "cobranch.app: crawl failed"
-      duration     = "0s"
-      query        = "max_over_time(custom_googleapis_com:cobranch_app_crawl_findings{monitored_resource=\"global\"}[90m]) > 0 or (absent_over_time(custom_googleapis_com:cobranch_app_crawl_findings{monitored_resource=\"global\"}[3h]) and on () count_over_time(custom_googleapis_com:cobranch_app_crawl_findings{monitored_resource=\"global\"}[1d]) > 0)"
-      content      = "cobranch.app's hourly crawl found something private that a visitor reads, or no run has reported for three hours. The newest failed Job of CronJob cobranch-crawl in namespace cobranch-app names each finding in its log, or why it stopped. If a visitor reads something private, forbid public access in the Back-office: every visitor's read then answers 404 on the next request."
     }
     "cobranch-app-metrics-gone" = {
       display_name = "cobranch.app: metrics gone"

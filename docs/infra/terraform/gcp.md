@@ -41,10 +41,10 @@ flowchart TB
 | GKE | `gke.tf` | cluster `hub`, node pools `system`, `ci` and `fin`, node service account `gke-hub-nodes@` |
 | Artifact Registry | `registry.tf` | Docker repositories `images`, `previews`, `octomaton`, `devhub`, `cobranch` and `cobranch-previews` |
 | Storage | `storage.tf` | eight buckets |
-| Secret Manager | `secrets.tf` | twenty-five secret containers |
+| Secret Manager | `secrets.tf` | twenty-seven secret containers |
 | IAM | `iam.tf` | grants to Kubernetes principals and two Google service accounts, pool `fin-pull-requests` and its provider, service account `claude-code@` |
 | DNS | `dns.tf` | zones `kfirs-com`, `kfirfamily-com`, `octomaton-dev`, `cobranch-dev` and `cobranch-app`, the hub's hosts, `kfirs.com` and `www.kfirs.com`, `octomaton.dev`, `cobranch.dev`, `cobranch.app` and `git.cobranch.app` |
-| Monitoring | `monitoring.tf` | notification channel `owner`, eleven alert policies on `cobranch.app`'s metrics and its crawl's |
+| Monitoring | `monitoring.tf` | notification channel `owner`, ten alert policies on `cobranch.app`'s metrics |
 | Adopted | `imports.tf` | zones `kfirs-com` and `kfirfamily-com`, the records `kfirs.com` (A) and `www.kfirs.com` (CNAME), service account `claude-code@` and its viewer role, all made by hand first |
 
 Project `arikkfir` is number `8909046976`, in GCP organization `468825984716`. State: prefix `gcp` in bucket `arikkfir-devops`, which the owner made by hand and which no root manages ([buckets](#buckets)).
@@ -265,7 +265,7 @@ All records live 300 seconds. The zones are `prevent_destroy`, and the imported 
 
 ## Monitoring
 
-`monitoring.tf` alerts the owner by email on `cobranch.app`'s metrics, which `delivery` has Managed Service for Prometheus scrape into Cloud Monitoring ([cobranch.app, Monitoring](../designs/cobranch-app.md#monitoring)). Each policy is one PromQL condition, over namespace `cobranch-app` or the findings' count its hourly crawl writes, evaluated each minute, that opens an incident once it holds for its duration and closes it 30 minutes after it stops.
+`monitoring.tf` alerts the owner by email on `cobranch.app`'s metrics, which `delivery` has Managed Service for Prometheus scrape into Cloud Monitoring ([cobranch.app, Monitoring](../designs/cobranch-app.md#monitoring)). Each policy is one PromQL condition over namespace `cobranch-app`, evaluated each minute, that opens an incident once it holds for its duration and closes it 30 minutes after it stops.
 
 | Resource | Name | What |
 | --- | --- | --- |
@@ -279,7 +279,6 @@ All records live 300 seconds. The zones are `prevent_destroy`, and the imported 
 | Alert policy | `cobranch-app-mirror-protection-broken` | A mirror's protection Broken |
 | Alert policy | `cobranch-app-visitors-limited` | Over 30 of the REST server's answers a minute 429, visitors refused, for 10 minutes; GraphQL refuses visitors with `RATE_LIMITED` in a 200, which it doesn't count |
 | Alert policy | `cobranch-app-requests-surge` | Over 3000 of the REST and GraphQL servers' answers a minute, for 15 minutes |
-| Alert policy | `cobranch-app-crawl-failed` | A finding in a run of the hourly crawl in the last 90 minutes, or no run reported for three hours once one did in the day before |
 | Alert policy | `cobranch-app-metrics-gone` | No scrape of namespace `cobranch-app` for 15 minutes |
 
 The policies carry user label `installation: cobranch-app` and severity `ERROR`, and skip metric validation, since a series exists only once its servers have been scraped. The pipelines manage them with Cloud Monitoring's alerting roles alone ([IAM](#iam)).

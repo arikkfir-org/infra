@@ -93,8 +93,7 @@ locals {
     # Cloud Monitoring's alert policies and the channels they notify (monitoring.tf).
     "ci-infra-apply/monitoring.alertPolicyEditor"         = { role = "roles/monitoring.alertPolicyEditor", member = local.principals.ci_infra_apply }
     "ci-infra-apply/monitoring.notificationChannelEditor" = { role = "roles/monitoring.notificationChannelEditor", member = local.principals.ci_infra_apply }
-    # cobranch.app's hourly crawl writes each run's findings' count, which alert cobranch-app-crawl-failed reads
-    # (monitoring.tf).
+    # cobranch.app's hourly crawl (delivery's CronJob cobranch-crawl) writes each run's findings' count.
     "cobranch-app-crawl/monitoring.metricWriter" = { role = "roles/monitoring.metricWriter", member = local.principals.cobranch_app_crawl }
   }
 

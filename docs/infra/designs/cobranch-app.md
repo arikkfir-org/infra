@@ -43,7 +43,6 @@ flowchart LR
   P["alert policies<br/>PromQL, each minute"] -- "read" --> CM
   P -- "open and close incidents" --> E["email channel<br/>the owner"]
   G["Grafana dashboard Cobranch<br/>(delivery)"] -- "read" --> CM
-  C["the hourly crawl<br/>(delivery)"] -- "writes its findings' count" --> CM
 ```
 
 | Alert | Fires when | Over at least | For |
@@ -57,10 +56,9 @@ flowchart LR
 | Mirror protection broken | A mirror's remote is no longer kept read-only, or its host refuses the protection | | at once |
 | Visitors limited | The REST server refuses visitors over 30 requests a minute with 429; GraphQL's refusals, `RATE_LIMITED` in a 200, don't count ([public access](../../delivery/designs/cobranch-app.md#public-access)) | | 10 minutes |
 | Requests surge | The REST and GraphQL servers together answer over 3000 requests a minute, twice their busiest 15 minutes of the week before public access | | 15 minutes |
-| Crawl failed | A run of the hourly crawl found something private that a visitor reads, or no run has reported for three hours once one did in the day before ([public access on cobranch.app](../../delivery/designs/cobranch-app.md#public-access)) | | at once |
 | Metrics gone | No server of `cobranch.app` has been scraped | | 15 minutes |
 
-A ratio or percentile fires only over enough samples in its window: `cobranch.app` is quiet, and without that floor one slow view or one failed request would email the owner. Visitors' reads carry no mark of their own in the metrics: the 429s are theirs alone, since members are never limited, and their errors count in Server errors with everyone's; GraphQL refuses an operation past a visitor's allowance with a 200 whose error says `RATE_LIMITED`, so only the REST server's 429s show. Crawl failed reads no scraped series but the findings' count that `cobranch.app`'s hourly crawl writes to Cloud Monitoring after each run, as its own Kubernetes ServiceAccount: a finding fires at once, and so does three hours of silence once the crawl has reported in the day before, whatever stopped it. Each alert's email says what it measured and where to look next. The channel and the policies are listed in [root gcp](../terraform/gcp.md#monitoring).
+A ratio or percentile fires only over enough samples in its window: `cobranch.app` is quiet, and without that floor one slow view or one failed request would email the owner. Visitors' reads carry no mark of their own in the metrics: the 429s are theirs alone, since members are never limited, and their errors count in Server errors with everyone's; GraphQL refuses an operation past a visitor's allowance with a 200 whose error says `RATE_LIMITED`, so only the REST server's 429s show. Each alert's email says what it measured and where to look next. The channel and the policies are listed in [root gcp](../terraform/gcp.md#monitoring).
 
 Alert policies and notification channels are new to this root, so the pipelines need roles for them first ([IAM](../terraform/gcp.md#iam)): `roles/monitoring.alertPolicyViewer` and `roles/monitoring.notificationChannelViewer` for `ci-infra-plan`, which reads them on every plan and nothing else of Cloud Monitoring, and `roles/monitoring.alertPolicyEditor` and `roles/monitoring.notificationChannelEditor` for `ci-infra-apply`. Those grants change the pipelines' own roles, so the owner applies them by hand, in a pull request of their own, before the one that adds the policies.
 
@@ -72,6 +70,11 @@ Google Cloud makes the OAuth clients that Google sign-in uses only in its consol
 2. Under **Audience**, check that the user type is External and the publishing status is In production: an app in Testing admits only its listed test users. Its only scopes, `openid`, `email` and `profile`, need no review by Google.
 3. Under **Clients**, create a Web application client named `cobranch.app` with authorized redirect URI `https://cobranch.app/auth/callback`.
 4. Add the client's secret: `gcloud secrets versions add cobranch-app-google-client-secret --project arikkfir --data-file=-`, then paste it and press Ctrl-D. The client ID is not secret: it goes into `delivery`'s values for `cobranch.app`.
+
+The hourly crawl lists what it asks visitors for with a read-only API key of each organization it covers, which only `cobranch.app` itself can make. Once this repository has created their containers:
+
+1. In `cobranch.app`, in each of the organizations `cobranch` and `kfirs`: Settings, Roles, a custom role holding only `org.read`, `repo.read`, `issues.read` and `artifacts.read`; then Settings, API keys, a key with that role. Copy its secret.
+2. Add each: `gcloud secrets versions add cobranch-app-crawl-cobranch-api-key --project arikkfir --data-file=-` and `gcloud secrets versions add cobranch-app-crawl-kfirs-api-key --project arikkfir --data-file=-`, pasting the secret and pressing Ctrl-D.
 
 If Google asks to verify a domain, its TXT record goes into that domain's zone through this repository: `cobranch-app` for `cobranch.app`, `cobranch-dev` for `cobranch.dev`.
 
@@ -89,6 +92,7 @@ If Google asks to verify a domain, its TXT record goes into that domain's zone t
 
 - **The client's secret** never enters Git or Terraform's state: the owner adds it to the container, and only External Secrets reads it. A leaked secret lets someone run a sign-in as `cobranch.app` only to its registered redirect URI; the owner rotates it in the Cloud console and adds a new version.
 - **Losing the database's volume** loses every user's data, Git repositories included: nothing backs it up yet.
+- **The crawl's keys** read, and change nothing: a leaked key reads what its role reads in its organization, until the owner deletes it in that organization's Settings. Only External Secrets reads their containers.
 
 ## Rollout
 
@@ -100,6 +104,7 @@ If Google asks to verify a domain, its TXT record goes into that domain's zone t
 6. `delivery` takes the demo down, its data with it ([delivery#112](https://github.com/arikkfir-org/delivery/pull/112)); then this repository removes what only the demo used ([infra#107](https://github.com/arikkfir-org/infra/pull/107), [below](#the-demos-removal)).
 7. This repository deletes bucket `arikkfir-cobranch`, emptied, and secret `keycloak-cobranch-client-secret`, once the previous step is applied ([infra#109](https://github.com/arikkfir-org/infra/pull/109)). That closes [ENG-232](https://linear.app/arikkfir/issue/ENG-232).
 8. Monitoring ([ENG-235](https://linear.app/arikkfir/issue/ENG-235)): the pipelines' Cloud Monitoring roles ([infra#108](https://github.com/arikkfir-org/infra/pull/108)), which the owner applies by hand with `make terraform gcp` before merging them; then the email channel and the alert policies, applied by pipeline `apply` on merge, once `delivery` scrapes `cobranch.app` ([delivery#113](https://github.com/arikkfir-org/delivery/pull/113)).
+9. Public access's hourly crawl ([ENG-345](https://linear.app/arikkfir/issue/ENG-345)): the keys' containers and the crawl's grant to write its findings' count ([infra#122](https://github.com/arikkfir-org/infra/pull/122)), applied by pipeline `apply` on merge; then the owner adds the keys ([above](#manual-steps)); then `delivery`'s CronJob `cobranch-app/cobranch-crawl`, which reads them and writes the count; then, once the count is in Cloud Monitoring, this repository's alert on it.
 
 ## The demo's removal
 
