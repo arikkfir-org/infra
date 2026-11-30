@@ -46,6 +46,21 @@ locals {
       query        = "max(cobranch_mirror_protection_count{namespace=\"cobranch-app\", cobranch_mirror_protection=\"broken\"}) > 0"
       content      = "A mirror's remote is no longer kept read-only: someone removed or loosened its protection on GitHub, which Cobranch set back, or GitHub refuses it. The mirror's row in the repository's Settings · Mirrors says what was found; the alert closes once an inspection finds the protection whole."
     }
+    # Visitors, callers with no role where they read a public organization or repository, are held per address and
+    # replica (delivery's docs/delivery/designs/cobranch-app.md, "Public access"). Their reads carry no mark of their
+    # own in the metrics: the REST server's 429s are theirs alone, and the request rate is everyone's.
+    "cobranch-app-visitors-limited" = {
+      display_name = "cobranch.app: visitors limited"
+      duration     = "600s"
+      query        = "sum(rate(http_server_request_duration_seconds_count{namespace=\"cobranch-app\", service_name=~\"rest-server|graphql-server\", http_response_status_code=\"429\"}[10m])) * 60 > 30"
+      content      = "cobranch.app has refused visitors over 30 requests a minute with 429 for 10 minutes: one or more addresses ask more than a visitor's allowance, 300 requests and 30 costly reads a minute of each replica. Dashboard Cobranch shows the routes they ask for. If they hurt members, forbid public access in the Back-office: every visitor's read then answers 404 on the next request."
+    }
+    "cobranch-app-requests-surge" = {
+      display_name = "cobranch.app: requests surge"
+      duration     = "900s"
+      query        = "sum(rate(http_server_request_duration_seconds_count{namespace=\"cobranch-app\", service_name=~\"rest-server|graphql-server\"}[15m])) * 60 > 3000"
+      content      = "The REST and GraphQL servers together have answered over 3000 requests a minute for 15 minutes, twice their busiest 15 minutes of the week before public access. Dashboard Cobranch shows which server and routes. If visitors drive it and it hurts members, forbid public access in the Back-office: every visitor's read then answers 404 on the next request."
+    }
     "cobranch-app-metrics-gone" = {
       display_name = "cobranch.app: metrics gone"
       duration     = "600s"

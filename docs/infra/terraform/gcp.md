@@ -274,6 +274,8 @@ All records live 300 seconds. The zones are `prevent_destroy`, and the imported 
 | Alert policy | `cobranch-app-pack-cache-missing` | Under half the pack cache's lookups hits, over at least 20, for 30 minutes |
 | Alert policy | `cobranch-app-mirror-failing` | A mirror failing its syncs for 15 minutes |
 | Alert policy | `cobranch-app-mirror-protection-broken` | A mirror's protection Broken |
+| Alert policy | `cobranch-app-visitors-limited` | Over 30 of the REST and GraphQL servers' answers a minute 429, visitors refused, for 10 minutes |
+| Alert policy | `cobranch-app-requests-surge` | Over 3000 of the REST and GraphQL servers' answers a minute, for 15 minutes |
 | Alert policy | `cobranch-app-metrics-gone` | No scrape of namespace `cobranch-app` for 15 minutes |
 
 The policies carry user label `installation: cobranch-app` and severity `ERROR`, and skip metric validation, since a series exists only once its servers have been scraped. The pipelines manage them with Cloud Monitoring's alerting roles alone ([IAM](#iam)).
