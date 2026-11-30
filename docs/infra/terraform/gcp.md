@@ -41,7 +41,7 @@ flowchart TB
 | GKE | `gke.tf` | cluster `hub`, node pools `system`, `ci` and `fin`, node service account `gke-hub-nodes@` |
 | Artifact Registry | `registry.tf` | Docker repositories `images`, `previews`, `octomaton`, `devhub`, `cobranch` and `cobranch-previews` |
 | Storage | `storage.tf` | eight buckets |
-| Secret Manager | `secrets.tf` | twenty-five secret containers |
+| Secret Manager | `secrets.tf` | twenty-seven secret containers |
 | IAM | `iam.tf` | grants to Kubernetes principals and two Google service accounts, pool `fin-pull-requests` and its provider, service account `claude-code@` |
 | DNS | `dns.tf` | zones `kfirs-com`, `kfirfamily-com`, `octomaton-dev`, `cobranch-dev` and `cobranch-app`, the hub's hosts, `kfirs.com` and `www.kfirs.com`, `octomaton.dev`, `cobranch.dev`, `cobranch.app` and `git.cobranch.app` |
 | Monitoring | `monitoring.tf` | notification channel `owner`, ten alert policies on `cobranch.app`'s metrics |
@@ -143,6 +143,8 @@ A bucket made with uniform access also gets Cloud Storage's convenience bindings
 | `keycloak-google-client-secret` | Secret of the Google OAuth client of identity provider `google` ([root keycloak](keycloak.md#realm-hub)) | the owner | delivery's `keycloak/keycloak-vault`, keys `hub_google-client-secret` and `master_google-client-secret` (Keycloak's file vault) |
 | `keycloak-hub-client-secret` | Secret of Keycloak client `hub` | root keycloak; the owner's placeholder before its first apply | delivery's `auth/oauth2-proxy`, key `client-secret`, and `argocd/argocd-oidc`, key `clientSecret` |
 | `cobranch-app-google-client-secret` | Secret of the Google OAuth client that `cobranch.app` signs people in with ([cobranch.app](../designs/cobranch-app.md#manual-steps)) | the owner | delivery's `cobranch-app/cobranch-google`, key `client-secret`, for `cobranch.app`'s Auth server |
+| `cobranch-app-crawl-cobranch-api-key` | The secret of a read-only API key of `cobranch.app`'s organization `cobranch`, which lists what its hourly crawl asks visitors for | the owner | delivery's `cobranch-app/cobranch-crawl`, key `cobranch`, for the crawl ([public access on cobranch.app](../../delivery/designs/cobranch-app.md#public-access)) |
+| `cobranch-app-crawl-kfirs-api-key` | The same, of organization `kfirs` | the owner | the same, key `kfirs` |
 | `grafana-postgres-admin-password` | Password of superuser `postgres` on Grafana's PostgreSQL | the owner | delivery's `grafana/postgres-admin`, key `password` |
 | `fin-postgres-arik-password` | Password of role `arik`, the superuser people sign in as, on Fin production's PostgreSQL | the owner | fin's `fin/db-arik`, key `password` |
 | `fin-scraper-sealing-key` | 32 random bytes, base64: the seed of the key pair that seals Fin production's bank credentials and browser sessions | the owner | fin's `fin/scraper-sealing-key`, key `key` |
@@ -184,6 +186,7 @@ Every grant `iam.tf` makes:
 | `external-secrets/external-secrets` | `roles/secretmanager.secretAccessor` | Each secret but the seven pipeline secrets and the session secrets | Syncs them into Kubernetes Secrets ([Secret Manager](#secret-manager)) |
 | `cert-manager/cert-manager` | `roles/dns.admin` | Zones `kfirs-com`, `octomaton-dev`, `cobranch-dev` and `cobranch-app` | Let's Encrypt's DNS-01 challenges. Zone-scoped, so its solvers must name their zone |
 | `grafana/grafana` | `roles/monitoring.viewer` | Project | Reads Cloud Monitoring |
+| `cobranch-app/cobranch-crawl` | `roles/monitoring.metricWriter` | Project | `cobranch.app`'s hourly crawl writes each run's findings' count, metric `custom.googleapis.com/cobranch_app/crawl_findings` ([public access on cobranch.app](../../delivery/designs/cobranch-app.md#public-access)) |
 | `docs/docs` | `roles/storage.objectViewer` | Bucket `arikkfir-docs` | The docs site serves it |
 | `tests/tests` | `roles/storage.objectViewer` | Bucket `arikkfir-tests` | The tests site serves it |
 | `octomaton/octomaton`, `octomaton/octomaton-logs` | `roles/telemetry.metricsWriter`, `roles/telemetry.tracesWriter`, `roles/serviceusage.serviceUsageConsumer` | Project | Metrics and traces, through the Telemetry API |

@@ -28,7 +28,8 @@ flowchart LR
 | --- | --- | --- |
 | Records | `dns.tf`, `google_dns_record_set.cobranch_app` | `cobranch.app` and `git.cobranch.app`, A, 300 seconds, the address `ingress-public` |
 | Zone grant | `iam.tf`, `google_dns_managed_zone_iam_member.cert_manager` | `roles/dns.admin` on zone `cobranch-app` to `cert-manager/cert-manager` |
-| Secret | `secrets.tf` | `cobranch-app-google-client-secret`, which External Secrets reads, as it reads every non-pipeline secret |
+| Secret | `secrets.tf` | `cobranch-app-google-client-secret`, and the hourly crawl's keys `cobranch-app-crawl-cobranch-api-key` and `cobranch-app-crawl-kfirs-api-key`, which External Secrets reads, as it reads every non-pipeline secret |
+| Project grant | `iam.tf` | `roles/monitoring.metricWriter` to `cobranch-app/cobranch-crawl`, the hourly crawl, which writes each run's findings' count |
 
 The facts themselves, every name and grant, are in [root gcp](../terraform/gcp.md): its [Secret Manager](../terraform/gcp.md#secret-manager), [IAM](../terraform/gcp.md#iam) and [DNS](../terraform/gcp.md#dns).
 
@@ -70,6 +71,13 @@ Google Cloud makes the OAuth clients that Google sign-in uses only in its consol
 3. Under **Clients**, create a Web application client named `cobranch.app` with authorized redirect URI `https://cobranch.app/auth/callback`.
 4. Add the client's secret: `gcloud secrets versions add cobranch-app-google-client-secret --project arikkfir --data-file=-`, then paste it and press Ctrl-D. The client ID is not secret: it goes into `delivery`'s values for `cobranch.app`.
 
+The hourly crawl lists what it asks visitors for with a read-only API key of each organization it covers, which only `cobranch.app` itself can make. Once this repository has created their containers:
+
+1. In `cobranch.app`, in each of the organizations `cobranch` and `kfirs`: Settings, Roles, a custom role with only See the organization, Read the organization, Read code, Read issues and Read artifacts (`org.view`, `org.read`, `repo.read`, `issues.read`, `artifacts.read`); then Settings, API keys, a key with that role and Expiry "Never expires", since it only reads and nobody renews it on a schedule. Copy its secret.
+2. Add each: `gcloud secrets versions add cobranch-app-crawl-cobranch-api-key --project arikkfir --data-file=-` and `gcloud secrets versions add cobranch-app-crawl-kfirs-api-key --project arikkfir --data-file=-`, pasting the secret and pressing Ctrl-D.
+
+To rotate a key, make it a new secret, add that as a new version, and revoke the old secret once the next run has passed. A key that stops reading fails the crawl's run, rather than leaving it to ask nothing.
+
 If Google asks to verify a domain, its TXT record goes into that domain's zone through this repository: `cobranch-app` for `cobranch.app`, `cobranch-dev` for `cobranch.dev`.
 
 ## Decisions
@@ -86,6 +94,7 @@ If Google asks to verify a domain, its TXT record goes into that domain's zone t
 
 - **The client's secret** never enters Git or Terraform's state: the owner adds it to the container, and only External Secrets reads it. A leaked secret lets someone run a sign-in as `cobranch.app` only to its registered redirect URI; the owner rotates it in the Cloud console and adds a new version.
 - **Losing the database's volume** loses every user's data, Git repositories included: nothing backs it up yet.
+- **The crawl's keys** read, and change nothing, and never expire: a leaked key reads what its role reads in its organization, until the owner deletes it in that organization's Settings. Only External Secrets reads their containers.
 
 ## Rollout
 
@@ -97,6 +106,7 @@ If Google asks to verify a domain, its TXT record goes into that domain's zone t
 6. `delivery` takes the demo down, its data with it ([delivery#112](https://github.com/arikkfir-org/delivery/pull/112)); then this repository removes what only the demo used ([infra#107](https://github.com/arikkfir-org/infra/pull/107), [below](#the-demos-removal)).
 7. This repository deletes bucket `arikkfir-cobranch`, emptied, and secret `keycloak-cobranch-client-secret`, once the previous step is applied ([infra#109](https://github.com/arikkfir-org/infra/pull/109)). That closes [ENG-232](https://linear.app/arikkfir/issue/ENG-232).
 8. Monitoring ([ENG-235](https://linear.app/arikkfir/issue/ENG-235)): the pipelines' Cloud Monitoring roles ([infra#108](https://github.com/arikkfir-org/infra/pull/108)), which the owner applies by hand with `make terraform gcp` before merging them; then the email channel and the alert policies, applied by pipeline `apply` on merge, once `delivery` scrapes `cobranch.app` ([delivery#113](https://github.com/arikkfir-org/delivery/pull/113)).
+9. Public access's hourly crawl ([ENG-345](https://linear.app/arikkfir/issue/ENG-345)): the keys' containers and the crawl's grant to write its findings' count ([infra#122](https://github.com/arikkfir-org/infra/pull/122)), applied by pipeline `apply` on merge; then the owner adds the keys ([above](#manual-steps)); then `delivery`'s CronJob `cobranch-app/cobranch-crawl`, which reads them and writes the count; then, once the count is in Cloud Monitoring, this repository's alert on it.
 
 ## The demo's removal
 
