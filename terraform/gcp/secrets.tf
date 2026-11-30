@@ -21,7 +21,8 @@ locals {
 
 # Containers only: values are added by hand (`gcloud secrets versions add <name> --data-file=-`), except the Keycloak
 # clients' secrets, which terraform/keycloak generates and writes. cobranch-app-google-client-secret is the secret of
-# the Google OAuth client the owner made by hand for cobranch.app's sign-in.
+# the Google OAuth client the owner made by hand for cobranch.app's sign-in; cobranch-app-crawl-*-api-key are read-only
+# API keys the owner made in cobranch.app's organizations cobranch and kfirs, for its hourly crawl.
 # External Secrets Operator reads all but the pipeline and session secrets.
 resource "google_secret_manager_secret" "this" {
   for_each = toset([
@@ -41,6 +42,8 @@ resource "google_secret_manager_secret" "this" {
     "keycloak-google-client-secret",
     "keycloak-hub-client-secret",
     "cobranch-app-google-client-secret",
+    "cobranch-app-crawl-cobranch-api-key",
+    "cobranch-app-crawl-kfirs-api-key",
     "infra-plan-github-pat",
     "infra-apply-github-pat",
     "infra-plan-keycloak-secret",

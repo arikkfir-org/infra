@@ -28,7 +28,8 @@ flowchart LR
 | --- | --- | --- |
 | Records | `dns.tf`, `google_dns_record_set.cobranch_app` | `cobranch.app` and `git.cobranch.app`, A, 300 seconds, the address `ingress-public` |
 | Zone grant | `iam.tf`, `google_dns_managed_zone_iam_member.cert_manager` | `roles/dns.admin` on zone `cobranch-app` to `cert-manager/cert-manager` |
-| Secret | `secrets.tf` | `cobranch-app-google-client-secret`, which External Secrets reads, as it reads every non-pipeline secret |
+| Secret | `secrets.tf` | `cobranch-app-google-client-secret`, and the hourly crawl's keys `cobranch-app-crawl-cobranch-api-key` and `cobranch-app-crawl-kfirs-api-key`, which External Secrets reads, as it reads every non-pipeline secret |
+| Project grant | `iam.tf` | `roles/monitoring.metricWriter` to `cobranch-app/cobranch-crawl`, the hourly crawl, which writes each run's findings' count |
 
 The facts themselves, every name and grant, are in [root gcp](../terraform/gcp.md): its [Secret Manager](../terraform/gcp.md#secret-manager), [IAM](../terraform/gcp.md#iam) and [DNS](../terraform/gcp.md#dns).
 
@@ -42,6 +43,7 @@ flowchart LR
   P["alert policies<br/>PromQL, each minute"] -- "read" --> CM
   P -- "open and close incidents" --> E["email channel<br/>the owner"]
   G["Grafana dashboard Cobranch<br/>(delivery)"] -- "read" --> CM
+  C["the hourly crawl<br/>(delivery)"] -- "writes its findings' count" --> CM
 ```
 
 | Alert | Fires when | Over at least | For |
@@ -55,9 +57,10 @@ flowchart LR
 | Mirror protection broken | A mirror's remote is no longer kept read-only, or its host refuses the protection | | at once |
 | Visitors limited | The REST server refuses visitors over 30 requests a minute with 429; GraphQL's refusals, `RATE_LIMITED` in a 200, don't count ([public access](../../delivery/designs/cobranch-app.md#public-access)) | | 10 minutes |
 | Requests surge | The REST and GraphQL servers together answer over 3000 requests a minute, twice their busiest 15 minutes of the week before public access | | 15 minutes |
+| Crawl failed | A run of the hourly crawl found something private that a visitor reads, or no run has reported for three hours once one did in the day before ([public access on cobranch.app](../../delivery/designs/cobranch-app.md#public-access)) | | at once |
 | Metrics gone | No server of `cobranch.app` has been scraped | | 15 minutes |
 
-A ratio or percentile fires only over enough samples in its window: `cobranch.app` is quiet, and without that floor one slow view or one failed request would email the owner. Visitors' reads carry no mark of their own in the metrics: the 429s are theirs alone, since members are never limited, and their errors count in Server errors with everyone's; GraphQL refuses an operation past a visitor's allowance with a 200 whose error says `RATE_LIMITED`, so only the REST server's 429s show. Each alert's email says what it measured and where to look next. The channel and the policies are listed in [root gcp](../terraform/gcp.md#monitoring).
+A ratio or percentile fires only over enough samples in its window: `cobranch.app` is quiet, and without that floor one slow view or one failed request would email the owner. Visitors' reads carry no mark of their own in the metrics: the 429s are theirs alone, since members are never limited, and their errors count in Server errors with everyone's; GraphQL refuses an operation past a visitor's allowance with a 200 whose error says `RATE_LIMITED`, so only the REST server's 429s show. Crawl failed reads no scraped series but the findings' count that `cobranch.app`'s hourly crawl writes to Cloud Monitoring after each run, as its own Kubernetes ServiceAccount: a finding fires at once, and so does three hours of silence once the crawl has reported in the day before, whatever stopped it. Each alert's email says what it measured and where to look next. The channel and the policies are listed in [root gcp](../terraform/gcp.md#monitoring).
 
 Alert policies and notification channels are new to this root, so the pipelines need roles for them first ([IAM](../terraform/gcp.md#iam)): `roles/monitoring.alertPolicyViewer` and `roles/monitoring.notificationChannelViewer` for `ci-infra-plan`, which reads them on every plan and nothing else of Cloud Monitoring, and `roles/monitoring.alertPolicyEditor` and `roles/monitoring.notificationChannelEditor` for `ci-infra-apply`. Those grants change the pipelines' own roles, so the owner applies them by hand, in a pull request of their own, before the one that adds the policies.
 
