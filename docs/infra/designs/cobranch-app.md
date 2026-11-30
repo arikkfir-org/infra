@@ -73,8 +73,10 @@ Google Cloud makes the OAuth clients that Google sign-in uses only in its consol
 
 The hourly crawl lists what it asks visitors for with a read-only API key of each organization it covers, which only `cobranch.app` itself can make. Once this repository has created their containers:
 
-1. In `cobranch.app`, in each of the organizations `cobranch` and `kfirs`: Settings, Roles, a custom role with only See the organization, Read the organization, Read code, Read issues and Read artifacts (`org.view`, `org.read`, `repo.read`, `issues.read`, `artifacts.read`); then Settings, API keys, a key with that role. Copy its secret.
+1. In `cobranch.app`, in each of the organizations `cobranch` and `kfirs`: Settings, Roles, a custom role with only See the organization, Read the organization, Read code, Read issues and Read artifacts (`org.view`, `org.read`, `repo.read`, `issues.read`, `artifacts.read`); then Settings, API keys, a key with that role and Expiry "Never expires", since it only reads and nobody renews it on a schedule. Copy its secret.
 2. Add each: `gcloud secrets versions add cobranch-app-crawl-cobranch-api-key --project arikkfir --data-file=-` and `gcloud secrets versions add cobranch-app-crawl-kfirs-api-key --project arikkfir --data-file=-`, pasting the secret and pressing Ctrl-D.
+
+To rotate a key, make it a new secret, add that as a new version, and revoke the old secret once the next run has passed. A key that stops reading fails the crawl's run, rather than leaving it to ask nothing.
 
 If Google asks to verify a domain, its TXT record goes into that domain's zone through this repository: `cobranch-app` for `cobranch.app`, `cobranch-dev` for `cobranch.dev`.
 
@@ -92,7 +94,7 @@ If Google asks to verify a domain, its TXT record goes into that domain's zone t
 
 - **The client's secret** never enters Git or Terraform's state: the owner adds it to the container, and only External Secrets reads it. A leaked secret lets someone run a sign-in as `cobranch.app` only to its registered redirect URI; the owner rotates it in the Cloud console and adds a new version.
 - **Losing the database's volume** loses every user's data, Git repositories included: nothing backs it up yet.
-- **The crawl's keys** read, and change nothing: a leaked key reads what its role reads in its organization, until the owner deletes it in that organization's Settings. Only External Secrets reads their containers.
+- **The crawl's keys** read, and change nothing, and never expire: a leaked key reads what its role reads in its organization, until the owner deletes it in that organization's Settings. Only External Secrets reads their containers.
 
 ## Rollout
 
