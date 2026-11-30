@@ -73,7 +73,7 @@ Google Cloud makes the OAuth clients that Google sign-in uses only in its consol
 
 The hourly crawl lists what it asks visitors for with a read-only API key of each organization it covers, which only `cobranch.app` itself can make. Once this repository has created their containers:
 
-1. In `cobranch.app`, in each of the organizations `cobranch` and `kfirs`: Settings, Roles, a custom role holding only `org.read`, `repo.read`, `issues.read` and `artifacts.read`; then Settings, API keys, a key with that role. Copy its secret.
+1. In `cobranch.app`, in each of the organizations `cobranch` and `kfirs`: Settings, Roles, a custom role with only See the organization, Read the organization, Read code, Read issues and Read artifacts (`org.view`, `org.read`, `repo.read`, `issues.read`, `artifacts.read`); then Settings, API keys, a key with that role. Copy its secret.
 2. Add each: `gcloud secrets versions add cobranch-app-crawl-cobranch-api-key --project arikkfir --data-file=-` and `gcloud secrets versions add cobranch-app-crawl-kfirs-api-key --project arikkfir --data-file=-`, pasting the secret and pressing Ctrl-D.
 
 If Google asks to verify a domain, its TXT record goes into that domain's zone through this repository: `cobranch-app` for `cobranch.app`, `cobranch-dev` for `cobranch.dev`.
