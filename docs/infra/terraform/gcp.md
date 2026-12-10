@@ -150,7 +150,7 @@ A bucket made with uniform access also gets Cloud Storage's convenience bindings
 | `reviewer-github-pat` | `arikkfir-reviewer`'s fine-grained token | the owner | delivery's `ci-<repository>/reviewer-github-pat`, key `token`, for the same |
 | `linear-api-key` | The owner's Linear API key, with permission Read on team ENG only | the owner | delivery's `ci-<repository>/linear-api-key`, key `api-key`, for tooling's check `Linear` |
 | `infra-plan-github-pat` | The plans' GitHub token ([GitHub tokens](../designs/terraform-plan-apply.md#github-tokens)) | the owner | `ci-infra-plan`, at run time |
-| `infra-apply-github-pat` | The applies' GitHub token | the owner | `ci-infra-apply`, at run time, through `roles/secretmanager.admin` |
+| `infra-apply-github-pat` | The applies' GitHub token | the owner | `ci-infra-apply`, at run time, through `roles/secretmanager.admin`; pool `cobranch-kfirs`'s one identity, at run time |
 | `infra-plan-keycloak-secret` | Secret of Keycloak client `terraform-plan` | root keycloak | `ci-infra-plan`, at run time |
 | `infra-apply-keycloak-secret` | Secret of Keycloak client `terraform-apply` | root keycloak | `ci-infra-apply`, at run time, through `roles/secretmanager.admin` |
 | `infra-namecheap-api-user` | The Namecheap account's user name, which its API takes as both `ApiUser` and `UserName` | the owner | `ci-infra-plan`, at run time, and `ci-infra-apply`, through `roles/secretmanager.admin` |
@@ -211,6 +211,7 @@ Every grant `iam.tf` makes:
 | `ci-infra/ci-infra-plan` | `roles/storage.legacyBucketReader` | Each bucket this root manages | Reads their settings |
 | `ci-infra/ci-infra-plan` | `roles/storage.objectViewer` | Bucket `arikkfir-devops` | Reads Terraform's state, without the lock |
 | Pool `cobranch-kfirs`, its one identity | `roles/storage.objectUser` | Bucket `arikkfir-devops`, objects under `github/` only | `kfirs/infra`'s deliveries on cobranch.app read and write root `github`'s state and lock ([moving to `kfirs/infra`](../designs/kfirs-infra.md)) |
+| Pool `cobranch-kfirs`, its one identity | `roles/secretmanager.secretAccessor` | Secret `infra-apply-github-pat` | Root `github` reads its token in `kfirs/infra`'s deliveries, as an ephemeral value |
 | `ci-infra/ci-infra-plan` | `roles/secretmanager.secretAccessor` | Secrets `infra-plan-github-pat`, `infra-plan-keycloak-secret`, `infra-namecheap-api-user` and `infra-namecheap-api-key` | Its GitHub token and Keycloak credential, and the Namecheap API user and key that applies use too, at run time |
 | `ci-infra/ci-infra-apply` | `roles/serviceusage.serviceUsageAdmin`, `roles/compute.networkAdmin`, `roles/container.admin`, `roles/artifactregistry.admin`, `roles/storage.admin`, `roles/secretmanager.admin`, `roles/dns.admin`, `roles/iam.serviceAccountAdmin`, `roles/iam.securityAdmin`, `roles/iam.workloadIdentityPoolAdmin`, `roles/monitoring.alertPolicyEditor`, `roles/monitoring.notificationChannelEditor` | Project | Applies, from `main`: an admin role per resource type, Cloud Monitoring's alert policies and notification channels included, and the project's and DNS zones' IAM policies ([identities](../designs/terraform-plan-apply.md#identities)) |
 | `ci-infra/ci-infra-apply` | `roles/iam.serviceAccountUser` | Service account `gke-hub-nodes@` | Creates node pools that run as it |

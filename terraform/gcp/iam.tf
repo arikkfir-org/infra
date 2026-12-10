@@ -395,6 +395,14 @@ resource "google_secret_manager_secret_iam_member" "ci_infra_plan" {
   member    = local.principals.ci_infra_plan
 }
 
+# kfirs/infra's deliveries read root github's token at run time, as the root's own ephemeral value: it stays in Secret
+# Manager alone, and out of the state.
+resource "google_secret_manager_secret_iam_member" "cobranch_kfirs" {
+  secret_id = google_secret_manager_secret.this["infra-apply-github-pat"].id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "principal://iam.googleapis.com/${google_iam_workload_identity_pool.cobranch_kfirs.name}/subject/${local.kfirs_infra_delivery_subject}"
+}
+
 # Fin's end-to-end runs read client fin-e2e's secret at run time, from any branch: it can create, sign in and delete only
 # test users (docs/infra/designs/test-users.md).
 resource "google_secret_manager_secret_iam_member" "ci_fin_ci" {
