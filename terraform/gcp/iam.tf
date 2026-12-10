@@ -3,6 +3,12 @@ locals {
   # Kubernetes ServiceAccount principal (no Google service accounts to impersonate).
   k8s_principal_prefix = "principal://iam.googleapis.com/projects/${var.project_number}/locations/global/workloadIdentityPools/${var.project_id}.svc.id.goog/subject"
 
+  # cobranch.app's organization kfirs and its repository infra, by the IDs their tokens carry, and the subject of a
+  # delivery of that repository to its environment production, from main.
+  cobranch_kfirs_org_id        = "01a19999-3503-72ab-a241-764321c110da"
+  kfirs_infra_repository_id    = "01a261fa-eb52-7dc9-bf26-609094988dbf"
+  kfirs_infra_delivery_subject = "repo:${local.kfirs_infra_repository_id}:ref:refs/heads/main:environment:production"
+
   principals = {
     external_secrets     = "${local.k8s_principal_prefix}/ns/external-secrets/sa/external-secrets"
     cert_manager         = "${local.k8s_principal_prefix}/ns/cert-manager/sa/cert-manager"
@@ -298,6 +304,20 @@ resource "google_storage_bucket_iam_member" "state" {
   member = local.principals.ci_infra_plan
 }
 
+# Root github moves to kfirs/infra on cobranch.app, whose delivery plans and applies it from main with the state where
+# it is: the one identity of pool cobranch-kfirs below reads and writes the state and the lock under github/ and
+# nothing else of the bucket (https://docs.dev.kfirs.com/infra/designs/kfirs-infra.md).
+resource "google_storage_bucket_iam_member" "state_cobranch_kfirs" {
+  bucket = "arikkfir-devops"
+  role   = "roles/storage.objectUser"
+  member = "principal://iam.googleapis.com/${google_iam_workload_identity_pool.cobranch_kfirs.name}/subject/${local.kfirs_infra_delivery_subject}"
+
+  condition {
+    title      = "state-github"
+    expression = "resource.name.startsWith(\"projects/_/buckets/arikkfir-devops/objects/github/\")"
+  }
+}
+
 resource "google_artifact_registry_repository_iam_member" "images" {
   for_each = local.images_iam
 
@@ -447,5 +467,35 @@ resource "google_iam_workload_identity_pool_provider" "gke_hub" {
     # The cluster's ServiceAccount token issuer, whose keys GKE publishes. No allowed_audiences: tokens must name the
     # provider itself.
     issuer_uri = "https://container.googleapis.com/v1/projects/${var.project_id}/locations/${google_container_cluster.hub.location}/clusters/${google_container_cluster.hub.name}"
+  }
+}
+
+# cobranch.app's organization kfirs issues ID tokens to the deliveries of its repositories. This pool trusts one of
+# them: a delivery to environment production of kfirs/infra, from main. A job's run token, another repository's, a
+# branch's or another environment's has another subject, and the provider refuses it.
+resource "google_iam_workload_identity_pool" "cobranch_kfirs" {
+  workload_identity_pool_id = "cobranch-kfirs"
+  display_name              = "Cobranch, organization kfirs"
+  description               = "Deliveries of kfirs/infra on cobranch.app, from main."
+
+  depends_on = [google_project_service.this]
+}
+
+resource "google_iam_workload_identity_pool_provider" "cobranch" {
+  workload_identity_pool_id          = google_iam_workload_identity_pool.cobranch_kfirs.workload_identity_pool_id
+  workload_identity_pool_provider_id = "cobranch"
+  display_name                       = "cobranch.app, organization kfirs"
+  description                        = "ID tokens of kfirs/infra's deliveries to production, from main only."
+
+  attribute_mapping = {
+    "google.subject"   = "assertion.sub"
+    "attribute.action" = "assertion.action"
+  }
+  attribute_condition = "assertion.sub == '${local.kfirs_infra_delivery_subject}'"
+
+  oidc {
+    # The organization's issuer, whose keys cobranch.app publishes. No allowed_audiences: tokens must name the
+    # provider itself.
+    issuer_uri = "https://cobranch.app/api/v1/oidc/orgs/${local.cobranch_kfirs_org_id}"
   }
 }
