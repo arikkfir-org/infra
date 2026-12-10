@@ -305,8 +305,8 @@ resource "google_storage_bucket_iam_member" "state" {
 }
 
 # Root github moves to kfirs/infra on cobranch.app, whose delivery plans and applies it from main with the state where
-# it is: the one identity of pool cobranch-kfirs below reads and writes the state and the lock under github/ and
-# nothing else of the bucket (https://docs.dev.kfirs.com/infra/designs/kfirs-infra.md).
+# it is: the one identity of pool cobranch-kfirs below reads and writes the state and the lock under github/ and no
+# other object of the bucket (https://docs.dev.kfirs.com/infra/designs/kfirs-infra.md).
 resource "google_storage_bucket_iam_member" "state_cobranch_kfirs" {
   bucket = "arikkfir-devops"
   role   = "roles/storage.objectUser"
@@ -316,6 +316,14 @@ resource "google_storage_bucket_iam_member" "state_cobranch_kfirs" {
     title      = "state-github"
     expression = "resource.name.startsWith(\"projects/_/buckets/arikkfir-devops/objects/github/\")"
   }
+}
+
+# Terraform's backend lists the root's workspaces before every plan, and Cloud Storage grants listing on the whole bucket,
+# which a condition can't narrow to a prefix: the identity sees the other roots' object names, never their contents.
+resource "google_storage_bucket_iam_member" "state_list_cobranch_kfirs" {
+  bucket = "arikkfir-devops"
+  role   = "roles/storage.legacyBucketReader"
+  member = "principal://iam.googleapis.com/${google_iam_workload_identity_pool.cobranch_kfirs.name}/subject/${local.kfirs_infra_delivery_subject}"
 }
 
 resource "google_artifact_registry_repository_iam_member" "images" {

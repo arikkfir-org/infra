@@ -23,7 +23,7 @@ flowchart LR
 | Piece | Value |
 | --- | --- |
 | Who Google trusts | One subject of organization `kfirs`'s issuer: a delivery of `kfirs/infra` to environment `production`, from `main` ([pool `cobranch-kfirs`](../terraform/gcp.md#pool-cobranch-kfirs)) |
-| What it may do | Read and write objects under `github/` in bucket `arikkfir-devops`, root `github`'s state and its lock, and read secret `infra-apply-github-pat`. Nothing else in Google Cloud |
+| What it may do | Read and write objects under `github/` in bucket `arikkfir-devops`, root `github`'s state and its lock; list the bucket's object names, which Terraform's backend needs and Cloud Storage can't hold to a prefix; and read secret `infra-apply-github-pat`. Nothing else in Google Cloud |
 | How the pod presents it | An `external_account` credential file in the root, whose executable source asks Cobranch for the delivery's ID token; Terraform's backend exchanges it by itself |
 | Workspace | `default`, which Cobranch selects for an environment on `main`, so the state's path doesn't change |
 | GitHub's token | Secret `infra-apply-github-pat`, where it is: the root reads it from Secret Manager as an ephemeral value, so it is in one place and never in the state |
@@ -33,7 +33,7 @@ flowchart LR
 | Decision | Why | Rejected |
 | --- | --- | --- |
 | The provider admits one exact subject | A job's run, a branch and another repository of the organization share the issuer; none of them may touch the state | A condition on the repository alone, which would admit its jobs' runs from any branch |
-| The grant stops at the `github/` prefix | The other roots' states hold more than this identity needs, and their slices add their own grants | The whole bucket |
+| Reading and writing stop at the `github/` prefix; listing covers the bucket | The other roots' states hold more than this identity needs, and their slices add their own grants. Listing is granted on a bucket as a whole, and shows names only | Reading the whole bucket; a state bucket of `kfirs/infra`'s own, which would move the state in the same step as the root |
 | The token is read from Secret Manager by the root | It stays in one place, which the owner already renews | A copy as a secret on cobranch.app |
 | The state stays in `arikkfir-devops` | Moving a root and its state at once doubles what can go wrong | A new bucket for `kfirs/infra` |
 
