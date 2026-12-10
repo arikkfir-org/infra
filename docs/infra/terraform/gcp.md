@@ -21,7 +21,7 @@ flowchart TB
     GCS[("Buckets<br/>docs, tests, claude, fin, fin-pull-requests, fin-ci-cache,<br/>octomaton-ci-cache, cobranch-ci-cache")]
     GSM[("Secret Manager<br/>containers only")]
     DNS[("Cloud DNS<br/>kfirs.com, octomaton.dev, cobranch.dev,<br/>cobranch.app, kfirfamily.com")]
-    WIF["Workload Identity Federation<br/>pool fin-pull-requests"]
+    WIF["Workload Identity Federation<br/>pools fin-pull-requests, cobranch-kfirs"]
     CM["Cloud Monitoring<br/>alert policies on cobranch.app"]
   end
   gke -->|"egress"| NAT --> Internet((Internet))
@@ -42,7 +42,7 @@ flowchart TB
 | Artifact Registry | `registry.tf` | Docker repositories `images`, `previews`, `octomaton`, `devhub`, `cobranch` and `cobranch-previews` |
 | Storage | `storage.tf` | eight buckets |
 | Secret Manager | `secrets.tf` | twenty-five secret containers |
-| IAM | `iam.tf` | grants to Kubernetes principals and two Google service accounts, pool `fin-pull-requests` and its provider, service account `claude-code@` |
+| IAM | `iam.tf` | grants to Kubernetes principals and two Google service accounts, pools `fin-pull-requests` and `cobranch-kfirs` and their providers, service account `claude-code@` |
 | DNS | `dns.tf` | zones `kfirs-com`, `kfirfamily-com`, `octomaton-dev`, `cobranch-dev` and `cobranch-app`, the hub's hosts, `kfirs.com` and `www.kfirs.com`, `octomaton.dev`, `cobranch.dev`, `cobranch.app` and `git.cobranch.app` |
 | Monitoring | `monitoring.tf` | notification channel `owner`, eight alert policies on `cobranch.app`'s metrics |
 | Adopted | `imports.tf` | zones `kfirs-com` and `kfirfamily-com`, the records `kfirs.com` (A) and `www.kfirs.com` (CNAME), service account `claude-code@` and its viewer role, all made by hand first |
@@ -150,7 +150,7 @@ A bucket made with uniform access also gets Cloud Storage's convenience bindings
 | `reviewer-github-pat` | `arikkfir-reviewer`'s fine-grained token | the owner | delivery's `ci-<repository>/reviewer-github-pat`, key `token`, for the same |
 | `linear-api-key` | The owner's Linear API key, with permission Read on team ENG only | the owner | delivery's `ci-<repository>/linear-api-key`, key `api-key`, for tooling's check `Linear` |
 | `infra-plan-github-pat` | The plans' GitHub token ([GitHub tokens](../designs/terraform-plan-apply.md#github-tokens)) | the owner | `ci-infra-plan`, at run time |
-| `infra-apply-github-pat` | The applies' GitHub token | the owner | `ci-infra-apply`, at run time, through `roles/secretmanager.admin` |
+| `infra-apply-github-pat` | The applies' GitHub token | the owner | `ci-infra-apply`, at run time, through `roles/secretmanager.admin`; pool `cobranch-kfirs`'s one identity, at run time |
 | `infra-plan-keycloak-secret` | Secret of Keycloak client `terraform-plan` | root keycloak | `ci-infra-plan`, at run time |
 | `infra-apply-keycloak-secret` | Secret of Keycloak client `terraform-apply` | root keycloak | `ci-infra-apply`, at run time, through `roles/secretmanager.admin` |
 | `infra-namecheap-api-user` | The Namecheap account's user name, which its API takes as both `ApiUser` and `UserName` | the owner | `ci-infra-plan`, at run time, and `ci-infra-apply`, through `roles/secretmanager.admin` |
@@ -173,8 +173,9 @@ flowchart LR
     FINP["Fin production: fin/api, fin/worker, fin/scraper"]
   end
   POOL["pool fin-pull-requests:<br/>pods in namespaces fin-pr-*"]
+  CBK["pool cobranch-kfirs:<br/>kfirs/infra's deliveries from main"]
   GSA["Google service accounts:<br/>gke-hub-nodes@, claude-code@"]
-  PLAT & TEN & FINP & POOL & GSA --> R["roles on the project, a bucket,<br/>a repository, a secret or a zone"]
+  PLAT & TEN & FINP & POOL & CBK & GSA --> R["roles on the project, a bucket,<br/>a repository, a secret or a zone"]
 ```
 
 Every grant `iam.tf` makes:
@@ -209,6 +210,9 @@ Every grant `iam.tf` makes:
 | `ci-infra/ci-infra-plan` | `roles/iam.securityReviewer`, `roles/serviceusage.serviceUsageViewer`, `roles/compute.networkViewer`, `roles/container.clusterViewer`, `roles/artifactregistry.reader`, `roles/secretmanager.viewer`, `roles/dns.reader`, `roles/iam.serviceAccountViewer`, `roles/iam.workloadIdentityPoolViewer`, `roles/monitoring.alertPolicyViewer`, `roles/monitoring.notificationChannelViewer` | Project | Plans: reads everything this root manages, every IAM policy, alert policy and notification channel included ([identities](../designs/terraform-plan-apply.md#identities)) |
 | `ci-infra/ci-infra-plan` | `roles/storage.legacyBucketReader` | Each bucket this root manages | Reads their settings |
 | `ci-infra/ci-infra-plan` | `roles/storage.objectViewer` | Bucket `arikkfir-devops` | Reads Terraform's state, without the lock |
+| Pool `cobranch-kfirs`, its one identity | `roles/storage.objectUser` | Bucket `arikkfir-devops`, objects under `github/` only | `kfirs/infra`'s deliveries on cobranch.app read and write root `github`'s state and lock ([moving to `kfirs/infra`](../designs/kfirs-infra.md)) |
+| Pool `cobranch-kfirs`, its one identity | `roles/storage.legacyBucketReader` | Bucket `arikkfir-devops` | Terraform's backend lists the root's workspaces, and listing can't be held to a prefix: it sees every root's object names, and no contents but `github/`'s |
+| Pool `cobranch-kfirs`, its one identity | `roles/secretmanager.secretAccessor` | Secret `infra-apply-github-pat` | Root `github` reads its token in `kfirs/infra`'s deliveries, as an ephemeral value |
 | `ci-infra/ci-infra-plan` | `roles/secretmanager.secretAccessor` | Secrets `infra-plan-github-pat`, `infra-plan-keycloak-secret`, `infra-namecheap-api-user` and `infra-namecheap-api-key` | Its GitHub token and Keycloak credential, and the Namecheap API user and key that applies use too, at run time |
 | `ci-infra/ci-infra-apply` | `roles/serviceusage.serviceUsageAdmin`, `roles/compute.networkAdmin`, `roles/container.admin`, `roles/artifactregistry.admin`, `roles/storage.admin`, `roles/secretmanager.admin`, `roles/dns.admin`, `roles/iam.serviceAccountAdmin`, `roles/iam.securityAdmin`, `roles/iam.workloadIdentityPoolAdmin`, `roles/monitoring.alertPolicyEditor`, `roles/monitoring.notificationChannelEditor` | Project | Applies, from `main`: an admin role per resource type, Cloud Monitoring's alert policies and notification channels included, and the project's and DNS zones' IAM policies ([identities](../designs/terraform-plan-apply.md#identities)) |
 | `ci-infra/ci-infra-apply` | `roles/iam.serviceAccountUser` | Service account `gke-hub-nodes@` | Creates node pools that run as it |
@@ -240,6 +244,17 @@ Fin's pull requests' environments come and go with their namespaces, `fin-pr-<nu
 | Attribute mapping | `google.subject` from `assertion.sub`; `attribute.namespace` from `assertion['kubernetes.io']['namespace']` |
 | Attribute condition | `assertion['kubernetes.io']['namespace'].startsWith('fin-pr-')` |
 | Member of its grants | `principalSet://iam.googleapis.com/projects/8909046976/locations/global/workloadIdentityPools/fin-pull-requests/*` |
+
+### Pool cobranch-kfirs
+
+Root `github` moves to repository `kfirs/infra` on cobranch.app, whose delivery plans and applies it with its state where it is ([moving to `kfirs/infra`](../designs/kfirs-infra.md)). cobranch.app's organization `kfirs` issues an ID token to each delivery, and pool `cobranch-kfirs` has one OIDC provider, `cobranch`, which trusts exactly one subject of that issuer: a delivery of `kfirs/infra` to its environment `production`, from `main`. A job's run, another repository, a branch or another environment has another subject and is refused.
+
+| Piece | Value |
+| --- | --- |
+| Issuer | `https://cobranch.app/api/v1/oidc/orgs/01a19999-3503-72ab-a241-764321c110da`, organization `kfirs`'s, whose keys cobranch.app publishes. No allowed audiences: tokens name the provider itself |
+| Attribute mapping | `google.subject` from `assertion.sub`; `attribute.action` from `assertion.action` (`plan`, `apply` or `destroy`) |
+| Attribute condition | `assertion.sub == 'repo:01a261fa-eb52-7dc9-bf26-609094988dbf:ref:refs/heads/main:environment:production'`, the repository by its ID |
+| Member of its grant | `principal://iam.googleapis.com/projects/8909046976/locations/global/workloadIdentityPools/cobranch-kfirs/subject/<that subject>` |
 
 This root manages no other pool: not GKE's own, `arikkfir.svc.id.goog`, nor `github-actions` and `greenstar`, which predate it.
 
